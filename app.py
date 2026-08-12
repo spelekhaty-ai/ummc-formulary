@@ -20,6 +20,12 @@ def load_data():
     except:
         df_ons_raw = pd.DataFrame()
 
+    # --- LOAD VITAMINS CSV ---
+    try:
+        df_vit_raw = pd.read_csv('Vitamins.csv')
+    except:
+        df_vit_raw = pd.DataFrame()
+
     def process_formulary(df):
         if df.empty:
             return pd.DataFrame(), pd.DataFrame()
@@ -68,11 +74,13 @@ def load_data():
         
         return df_cards, df_calc
 
-    df_cards_tf, df_calc_tf, df_cards_ons, df_calc_ons = process_formulary(df_tf_raw)[0], process_formulary(df_tf_raw)[1], process_formulary(df_ons_raw)[0], process_formulary(df_ons_raw)[1]
+    df_cards_tf, df_calc_tf = process_formulary(df_tf_raw)
+    df_cards_ons, df_calc_ons = process_formulary(df_ons_raw)
+    df_cards_vit, df_calc_vit = process_formulary(df_vit_raw)
     
-    return df_cards_tf, df_calc_tf, df_cards_ons, df_calc_ons
+    return df_cards_tf, df_calc_tf, df_cards_ons, df_calc_ons, df_cards_vit, df_calc_vit
 
-df_cards_tf, df_calc_tf, df_cards_ons, df_calc_ons = load_data()
+df_cards_tf, df_calc_tf, df_cards_ons, df_calc_ons, df_cards_vit, df_calc_vit = load_data()
 
 # --- NAVIGATION ---
 st.title("🏥 UMMC Clinical Nutrition Portal")
@@ -81,7 +89,6 @@ category = st.selectbox("Select a Section:", ["Tube Feed Formulary (Card View)",
 st.divider()
 
 # --- CUSTOM CSS FOR SCROLLING + WRAPPING ---
-# This style block ensures columns don't squish but text still wraps
 st.markdown("""
     <style>
         .scroll-container {
@@ -101,9 +108,9 @@ st.markdown("""
             padding: 12px;
             border-bottom: 1px solid #e6e9ef;
             border-right: 1px solid #e6e9ef;
-            min-width: 180px; /* Prevents columns from getting too thin */
-            max-width: 300px; /* Prevents columns from getting too wide */
-            white-space: normal !important; /* FORCES WRAP */
+            min-width: 180px;
+            max-width: 300px;
+            white-space: normal !important;
             word-wrap: break-word;
             vertical-align: top;
         }
@@ -137,7 +144,6 @@ if category == "Tube Feed Formulary (Card View)":
         if selected_formulas:
             display_cards = display_cards[['Nutrient/Attribute'] + selected_formulas]
         
-        # --- SCROLLABLE WRAPPED TABLE ---
         st.write(f'<div class="scroll-container">{display_cards.to_html(index=False, escape=False)}</div>', unsafe_allow_html=True)
 
 # --- SECTION: ORAL SUPPLEMENT FORMULARY ---
@@ -159,7 +165,6 @@ elif category == "Oral Supplement Formulary (Card View)":
         if selected_ons:
             display_ons = display_ons[['Nutrient/Attribute'] + selected_ons]
         
-        # --- SCROLLABLE WRAPPED TABLE ---
         st.write(f'<div class="scroll-container">{display_ons.to_html(index=False, escape=False)}</div>', unsafe_allow_html=True)
 
 # --- SECTION: CALCULATOR ---
@@ -169,7 +174,6 @@ elif category == "TF Goal Rate & Protein Calculator":
     else:
         st.subheader("🧮 Schedule & Protein Calculator")
         
-        # --- NEW: SELECTION GUIDANCE EXPANDER ---
         with st.expander("📖 View Formula Selection Guidance"):
             g1, g2, g3, g4 = st.columns(4)
             with g1:
@@ -177,7 +181,7 @@ elif category == "TF Goal Rate & Protein Calculator":
                 st.caption("> **Jevity 1.5: Normal GI function\n | Osmolite 1.5: Low fiber needs**")
             with g2:
                 st.markdown("**ICU**")
-                st.caption("> **Vital High Protein: CRRT, ECMO, high rate propofol\n | Vital AF 1.2: SCI, malabsorption, low carb\n | Peptamen 1.5: malabsorption\n |  Pivot 1.5: Trauma, TBI**")
+                st.caption("> **Vital High Protein: CRRT, ECMO, high rate propofol\n | Vital AF 1.2: SCI, malabsorption, low carb\n | Peptamen 1.5: malabsorption\n | Pivot 1.5: Trauma, TBI**")
             with g3:
                 st.markdown("**Specialized**")
                 st.caption("> **Nepro: Low electrolyte, low carb\n | Glucerna 1.5: low carb, polymeric\n | Vital AF 1.2: low carb, semi-elemental**")
@@ -186,7 +190,6 @@ elif category == "TF Goal Rate & Protein Calculator":
                 st.caption("> **Kate Farms (all): Vegan, Kosher, free from top 8 allergens\n | All: gluten and lactose free\n | Vital + Pivot: NOT Kosher**")               
         col1, col2 = st.columns([1, 1])
 
-        # --- MODE TOGGLE ---
         calc_mode = st.radio("Calculator Mode:", ["Calculate Goal Rate", "Check Current Provision"], horizontal=True)
         st.divider()
 
@@ -194,10 +197,7 @@ elif category == "TF Goal Rate & Protein Calculator":
 
         with col1:
             st.markdown("### 1. Patient Goals")
-            
-            # Weight is outside the toggle so it's always available for math
             weight = st.number_input("Weight (kg):", min_value=1.0, value=70.0, step=1.0)
-            
             use_weight_goals = st.toggle("Calculate targets based on weight?", value=True)
             
             if use_weight_goals:
@@ -227,15 +227,12 @@ elif category == "TF Goal Rate & Protein Calculator":
                     c_rate = st.number_input("Clevidipine (mL/hr):", min_value=0.0, value=0.0, step=1.0)
             else:
                 with m_col1: 
-                    # Conversion: (mcg/kg/min * kg * 60 min) / 10,000 mcg per mL
                     p_mcg_kg = st.number_input("Propofol (mcg/kg/min):", min_value=0.0, value=0.0, step=5.0)
                     p_rate = (p_mcg_kg * weight * 60) / 10000
                 with m_col2:
-                    # Conversion: (mcg/kg/min * kg * 60 min) / 500 mcg per mL
                     c_mcg_kg = st.number_input("Clevidipine (mcg/kg/min):", min_value=0.0, value=0.0, step=1.0)
                     c_rate = (c_mcg_kg * weight * 60) / 500
             
-            # Breakdown of Calories
             p_kcal_day = p_rate * 24 * 1.1
             c_kcal_day = c_rate * 24 * 2.0
             med_kcal = p_kcal_day + c_kcal_day
@@ -253,7 +250,6 @@ elif category == "TF Goal Rate & Protein Calculator":
             row = df_calc_tf[df_calc_tf['Product Name'] == choice].iloc[0]
             dens, prot_l = row['density_num'], row['protein_num']
             
-            # Water content logic
             water_col = [c for c in df_calc_tf.columns if 'Water' in c]
             def clean_w(v):
                 try: return float(str(v).replace('%', '').strip()) / 100
@@ -279,7 +275,7 @@ elif category == "TF Goal Rate & Protein Calculator":
                     final_bolus = int(10 * round((vol_needed / num_feeds) / 10))
                     actual_vol = final_bolus * num_feeds
                     st.metric("Volume per Feed", f"{final_bolus} mL/bolus")
-            else: # Provision Check Mode
+            else:
                 prov_method = st.radio("Current Schedule:", ["Continuous/Cyclic", "Bolus"], horizontal=True, key="prov_method")
                 i_col1, i_col2 = st.columns(2)
                 if prov_method == "Continuous/Cyclic":
@@ -296,7 +292,6 @@ elif category == "TF Goal Rate & Protein Calculator":
                     pkts = st.number_input("Packets per day:", min_value=0.5, value=1.0, step=0.5)
                     prosource_prot = pkts * 20.0
 
-            # Final Summary Math
             prosource_kcal = (prosource_prot / 20) * 80
             total_kcal = (actual_vol * dens) + med_kcal + prosource_kcal
             total_prot = ((actual_vol / 1000) * prot_l) + prosource_prot
@@ -327,9 +322,27 @@ elif category == "TF Goal Rate & Protein Calculator":
                 st.success(f"✅ Regimen Meets Goals")
             else:
                 st.warning(f"Remaining Protein Deficit: {round(prot_gap, 1)} g/day")
-                
-else:
-    st.info("Additional sections will be added here.")
+
+# --- SECTION: VITAMIN SUPPLEMENTS ---
+elif category == "Vitamin Supplements":
+    if df_cards_vit.empty:
+        st.error("Vitamin Supplements data not found.")
+    else:
+        st.subheader("💊 Vitamin Supplements Card")
+        col_v1, col_v2 = st.columns(2)
+        with col_v1:
+            vit_nutrient_search = st.text_input("🔍 Search Nutrients...", key="vit_nut_search")
+        with col_v2:
+            all_vits = [c for c in df_cards_vit.columns if c != 'Nutrient/Attribute']
+            selected_vits = st.multiselect("💊 Filter Vitamins:", all_vits, key="vit_filter")
+        
+        display_vits = df_cards_vit.copy()
+        if vit_nutrient_search:
+            display_vits = display_vits[display_vits['Nutrient/Attribute'].str.contains(vit_nutrient_search, case=False)]
+        if selected_vits:
+            display_vits = display_vits[['Nutrient/Attribute'] + selected_vits]
+        
+        st.write(f'<div class="scroll-container">{display_vits.to_html(index=False, escape=False)}</div>', unsafe_allow_html=True)
 
 # --- FOOTER ---
 st.divider()
